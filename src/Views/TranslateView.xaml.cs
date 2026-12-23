@@ -9669,7 +9669,7 @@ MenuItem miGithub = CreateVsMenuItem("🐙", "GitHub", (s, ev) =>
 
 MenuItem miUpdate = CreateVsMenuItem("🔄", "Kiểm tra cập nhật", async (s, ev) =>
 {
-    string currentVersion = "2.0.0";
+    string currentVersion = "1.0.0";
     if (string.IsNullOrWhiteSpace(githubRepo))
     {
         ShowNotification("Chưa cấu hình GitHub repository.", "Kiểm tra cập nhật", NotificationType.Info);

@@ -1377,19 +1377,7 @@ namespace EtherEditorNative.Views
         {
             try
             {
-                // 1. Load Background Wallpaper
-                string bgPath = FindAssetPath("home_bg.png");
-                if (!string.IsNullOrEmpty(bgPath) && File.Exists(bgPath))
-                {
-                    BitmapImage bmpBg = new BitmapImage();
-                    bmpBg.BeginInit();
-                    bmpBg.UriSource = new Uri(bgPath, UriKind.Absolute);
-                    bmpBg.CacheOption = BitmapCacheOption.OnLoad;
-                    bmpBg.EndInit();
-                    ImgBgWallpaper.Source = bmpBg;
-                }
-
-                // 2. Load 3 Game Poster Images (Grayscale if database not loaded)
+                // Load 3 Game Poster Images (Grayscale if database not loaded)
                 UpdateGamePosterImages();
             }
             catch { }

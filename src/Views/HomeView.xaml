@@ -466,10 +466,7 @@
 
     <Grid x:Name="MainRootGrid">
         <!-- BACKGROUND WALLPAPER WITH OVERLAY -->
-        <Grid>
-            <Image x:Name="ImgBgWallpaper" Stretch="UniformToFill" Opacity="0.18"/>
-            <Border Background="{DynamicResource AppBgBrush}" Opacity="0.95"/>
-        </Grid>
+        <Border Background="{DynamicResource AppBgBrush}"/>
 
         <!-- MAIN DASHBOARD (PERFECT 4/6 HEIGHT RATIO SPLIT) -->
         <Grid Margin="18">
