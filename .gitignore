@@ -1,0 +1,42 @@
+# Visual Studio & Build Outputs
+[Bb]in/
+[Oo]bj/
+dist/
+packages/
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# AI / Agent Tooling (tách riêng khỏi repo GitHub)
+.agents/
+.claude/
+AGENTS.md
+llm_config.json
+
+# Database & GameData (file >100MB, tải trực tiếp trong app)
+db/
+gamedata/*.json
+!gamedata/versions.json
+
+# Runtime, User Data & Saves
+saves/
+user_data/
+logs/
+scratch/
+tabs_session.json
+app_settings.json
+
+# Web / Proxy (đã deploy riêng trên Vercel)
+fandom-api/
+
+# Logs, Temp & OS
+push_github.bat
+*.log
+*.tmp
+*.cache
+Thumbs.db
+ehthumbs.db
+Desktop.ini

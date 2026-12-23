@@ -1,0 +1,103 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <!-- ETHER EDITOR - IMPECCABLE DESIGN SYSTEM: DARK THEME -->
+
+    <!-- Window & Shell -->
+    <SolidColorBrush x:Key="AppBgBrush" Color="#0f1115"/>
+    <SolidColorBrush x:Key="TitleBarBgBrush" Color="#111214"/>
+    <SolidColorBrush x:Key="TitleBarBorderBrush" Color="#1f2024"/>
+    <SolidColorBrush x:Key="TitleBarTextBrush" Color="#F2F3F5"/>
+
+    <!-- Surfaces -->
+    <SolidColorBrush x:Key="SurfaceBaseBrush" Color="#181818"/>
+    <SolidColorBrush x:Key="SurfaceCardBrush" Color="#12141c"/>
+    <SolidColorBrush x:Key="SurfaceCardInnerBrush" Color="#181b26"/>
+    <SolidColorBrush x:Key="SurfaceCardInnerAltBrush" Color="#141721"/>
+    <SolidColorBrush x:Key="SurfaceEditorBrush" Color="#18181c"/>
+    <SolidColorBrush x:Key="SurfaceHeaderBrush" Color="#18181c"/>
+    <SolidColorBrush x:Key="SurfaceTabStripBrush" Color="#141721"/>
+    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#2a2d32"/>
+    <SolidColorBrush x:Key="SurfaceActiveBrush" Color="#04395e"/>
+
+    <!-- Hero Card Banner Fade -->
+    <LinearGradientBrush x:Key="CardBannerFadeBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#00181b26" Offset="0"/>
+        <GradientStop Color="#FF181b26" Offset="1"/>
+    </LinearGradientBrush>
+
+    <!-- Borders -->
+    <SolidColorBrush x:Key="BorderStandardBrush" Color="#1e2230"/>
+    <SolidColorBrush x:Key="BorderSubtleBrush" Color="#252a3b"/>
+    <SolidColorBrush x:Key="BorderStrongBrush" Color="#3f3f46"/>
+
+    <!-- Text Typography -->
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#ffffff"/>
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#cccccc"/>
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#858585"/>
+
+    <!-- Chrome Controls -->
+    <SolidColorBrush x:Key="WinControlFgBrush" Color="#949BA4"/>
+    <SolidColorBrush x:Key="WinControlHoverBgBrush" Color="#2B2D31"/>
+    <SolidColorBrush x:Key="WinControlHoverFgBrush" Color="#F2F3F5"/>
+    <SolidColorBrush x:Key="WinTabActiveBgBrush" Color="#313338"/>
+    <SolidColorBrush x:Key="WinTabActiveFgBrush" Color="#ffffff"/>
+
+    <!-- Buttons -->
+    <SolidColorBrush x:Key="VsBtnSecondaryBgBrush" Color="#2d2d2d"/>
+    <SolidColorBrush x:Key="VsBtnSecondaryFgBrush" Color="#cccccc"/>
+    <SolidColorBrush x:Key="VsBtnSecondaryBorderBrush" Color="#3c3c3c"/>
+    <SolidColorBrush x:Key="VsBtnSecondaryHoverBgBrush" Color="#383838"/>
+    <SolidColorBrush x:Key="VsBtnPrimaryBgBrush" Color="#007acc"/>
+    <SolidColorBrush x:Key="VsBtnPrimaryHoverBgBrush" Color="#1177bb"/>
+    <SolidColorBrush x:Key="PrimaryBrush" Color="#007acc"/>
+    <SolidColorBrush x:Key="DangerBrush" Color="#ef4444"/>
+
+    <!-- Glass Button Tokens (Hero Cards) -->
+    <SolidColorBrush x:Key="GlassBtnBgBrush" Color="#1f2433"/>
+    <SolidColorBrush x:Key="GlassBtnBorderBrush" Color="#2a3245"/>
+    <SolidColorBrush x:Key="GlassBtnFgBrush" Color="#94a3b8"/>
+
+    <!-- Growth & Status Badges -->
+    <SolidColorBrush x:Key="BadgeGrowthBgBrush" Color="#143d2b"/>
+    <SolidColorBrush x:Key="BadgeGrowthBorderBrush" Color="#10b981"/>
+    <SolidColorBrush x:Key="BadgeGrowthFgBrush" Color="#34d399"/>
+
+    <!-- Calendar Day Cells -->
+    <SolidColorBrush x:Key="CalendarCellCurrentBgBrush" Color="#141721"/>
+    <SolidColorBrush x:Key="CalendarCellCurrentBorderBrush" Color="#1e2433"/>
+    <SolidColorBrush x:Key="CalendarCellCurrentFgBrush" Color="#f8fafc"/>
+    <SolidColorBrush x:Key="CalendarCellOtherBgBrush" Color="#10131c"/>
+    <SolidColorBrush x:Key="CalendarCellOtherBorderBrush" Color="#181c28"/>
+    <SolidColorBrush x:Key="CalendarCellOtherFgBrush" Color="#94a3b8"/>
+    <SolidColorBrush x:Key="CalendarCellTodayBgBrush" Color="#1e293b"/>
+    <SolidColorBrush x:Key="CalendarCellTodayBorderBrush" Color="#38bdf8"/>
+    <SolidColorBrush x:Key="CalendarCellTodayFgBrush" Color="#38bdf8"/>
+    <SolidColorBrush x:Key="CalendarCellSelectedBgBrush" Color="#1d4ed8"/>
+    <SolidColorBrush x:Key="CalendarCellSelectedBorderBrush" Color="#60a5fa"/>
+    <SolidColorBrush x:Key="CalendarCellHoverBgBrush" Color="#252b3d"/>
+    <SolidColorBrush x:Key="CalendarTodayBtnBgBrush" Color="#1e3a8a"/>
+    <SolidColorBrush x:Key="CalendarTodayBtnFgBrush" Color="#93c5fd"/>
+
+    <!-- Context Menu & Tooltips -->
+    <SolidColorBrush x:Key="ContextMenuBgBrush" Color="#1e1e20"/>
+    <SolidColorBrush x:Key="ContextMenuBorderBrush" Color="#383842"/>
+    <SolidColorBrush x:Key="ContextMenuFgBrush" Color="#cccccc"/>
+    <SolidColorBrush x:Key="ToolTipBgBrush" Color="#18181c"/>
+    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#334155"/>
+    <SolidColorBrush x:Key="ToolTipFgBrush" Color="#f1f5f9"/>
+
+    <!-- Inputs & Editors -->
+    <SolidColorBrush x:Key="InputBgBrush" Color="#141416"/>
+    <SolidColorBrush x:Key="InputBorderBrush" Color="#2d2d32"/>
+    <SolidColorBrush x:Key="InputFgBrush" Color="#f1f5f9"/>
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#3f3f46"/>
+
+    <!-- Revert / Hoàn tác Button -->
+    <SolidColorBrush x:Key="BtnRevertFgBrush" Color="#fbbf24"/>
+    <SolidColorBrush x:Key="BtnRevertBorderBrush" Color="#334155"/>
+    <SolidColorBrush x:Key="BtnRevertBgBrush" Color="#1e2230"/>
+
+    <!-- Card Shadow Opacity -->
+    <sys:Double x:Key="CardShadowOpacity">0.0</sys:Double>
+</ResourceDictionary>
