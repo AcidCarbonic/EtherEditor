@@ -1208,7 +1208,7 @@ namespace EtherEditorNative.Views
                 BorderThickness = new Thickness(0),
                 IsReadOnly = true,
                 IsReadOnlyCaretVisible = false,
-                IsInactiveSelectionHighlightEnabled = true,
+                IsInactiveSelectionHighlightEnabled = false,
                 Cursor = Cursors.IBeam
             };
             System.Windows.Documents.Typography.SetStandardLigatures(tbEnVal, false);
@@ -3803,7 +3803,7 @@ private class AssistantInfoboxCardData
                 TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
                 IsReadOnly = true,
                 IsReadOnlyCaretVisible = true,
-                IsInactiveSelectionHighlightEnabled = true,
+                IsInactiveSelectionHighlightEnabled = false,
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
                 Padding = new Thickness(0),

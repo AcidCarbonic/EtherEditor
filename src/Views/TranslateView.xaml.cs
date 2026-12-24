@@ -543,11 +543,11 @@ public void UpdateAllAssistantRevertButtons()
 
 bool canRevertInterwiki = !string.IsNullOrEmpty(_textBeforeInterwikiApply);
 UpdateAssistantRevertButton(BtnInterwikiRevert, canRevertInterwiki);
-UpdateAssistantRevertButton(BtnApplyAllInterwiki, !canRevertInterwiki);
+UpdateAssistantRevertButton(BtnApplyAllInterwiki, true);
 
 bool canRevertProse = _proseHasEditorBackup || !string.IsNullOrEmpty(_textBeforeProseApply);
 UpdateAssistantRevertButton(BtnProseRevert, canRevertProse);
-UpdateAssistantRevertButton(BtnApplyAllProse, !canRevertProse);
+UpdateAssistantRevertButton(BtnApplyAllProse, true);
 
 // Hợp nhất trạng thái nút Khôi phục toàn tab
 bool canRevert = !string.IsNullOrEmpty(_textBeforeTierAutoApplyAll)
@@ -560,7 +560,7 @@ bool canRevert = !string.IsNullOrEmpty(_textBeforeTierAutoApplyAll)
               || !string.IsNullOrEmpty(_textBeforeProseApply)
               || !string.IsNullOrEmpty(_textBeforeInterwikiApply);
 UpdateAssistantRevertButton(BtnTierAutoRevertAll, canRevert);
-UpdateAssistantRevertButton(BtnTierAutoApplyAll, !canRevert);
+UpdateAssistantRevertButton(BtnTierAutoApplyAll, true);
 
 }
 
@@ -683,6 +683,33 @@ _assistantInterwikiDrafts.Clear();
 _assistantAppliedInterwiki.Clear();
 
 _hasRunAssistantAutoLookup = false;
+_precountedAutoText = null;
+_precountInProgressText = null;
+_precountedWiki = 0;
+_precountedInfo = 0;
+_precountedTpl = 0;
+_precountedAuto = 0;
+_lastAssistantEditTextBox = null;
+_lastAssistantSelStart = 0;
+_lastAssistantSelLength = 0;
+_lastAssistantEnTextBox = null;
+_lastSelectedAssistantEnText = "";
+_lastAssistantEnInteractedMoreRecently = false;
+_lastParsedHtml = "";
+_lastParsedWikitext = "";
+_isWbPreviewLoaded = false;
+
+foreach (var sp in new StackPanel[]
+{
+    StackWikilinkNeedInput, StackWikilinkMatched, StackWikilinkRows,
+    StackInfoboxNeedInput, StackInfoboxMatched, StackInfoboxRows,
+    StackTemplateNeedInput, StackTemplateMatched, StackTemplateRows,
+    StackAutoNeedInput, StackAutoMatched, StackAutoRows,
+    StackInterwikiRows, StackRefNeedInput, StackRefMatched, StackRefRows, StackProseRows
+})
+{
+    if (sp != null) sp.Children.Clear();
+}
 
 SetTierAutoLookupButtonState("idle");
 
@@ -6568,7 +6595,7 @@ private Border CreateAssistantFlatEnTextBox(string text, bool isItalicEmpty = fa
         VerticalAlignment = VerticalAlignment.Center,
         IsReadOnly = true,
         IsReadOnlyCaretVisible = false,
-        IsInactiveSelectionHighlightEnabled = true,
+        IsInactiveSelectionHighlightEnabled = false,
         Cursor = Cursors.IBeam,
         Background = Brushes.Transparent,
         BorderThickness = new Thickness(0),
@@ -7665,6 +7692,10 @@ private async void BtnTierAutoLookupAll_Click(object sender, RoutedEventArgs e)
             SyncWikilinksToTemplateBoxes();
             UpdateAutoProgressState();
             UpdateWikilinkProgressState();
+            if (StackWikilinkMatched != null && StackWikilinkMatched.Children.Count > 0)
+            {
+                BtnApplyAllWikilinks_Click(null, null);
+            }
 
             // Mở các Expander theo đúng thứ tự (Wikilink ➔ Infobox ➔ Bản mẫu ➔ Mẫu văn bản)
             if (ExpanderSectionWikilink != null) { ExpanderSectionWikilink.Tag = null; ExpanderSectionWikilink.ToolTip = null; ExpanderSectionWikilink.IsExpanded = true; }
@@ -7717,27 +7748,104 @@ private async void BtnTierAutoLookupAll_Click(object sender, RoutedEventArgs e)
 private string _textBeforeTierAutoApplyAll = null;
 private bool _isBatchApplyingAssistant = false;
 
+private void BtnExportAssistantData_Click(object sender, RoutedEventArgs e)
+{
+    try
+    {
+        var sb = new StringBuilder();
+        string titleEn = TxtTitleEn != null ? (TxtTitleEn.Text ?? "").Trim() : "";
+        string titleVi = TxtTitleVi != null ? (TxtTitleVi.Text ?? "").Trim() : "";
+        sb.AppendLine("=== DỮ LIỆU BIÊN TẬP NHANH ===");
+        if (!string.IsNullOrEmpty(titleEn)) sb.AppendLine("TitleEn: " + titleEn);
+        if (!string.IsNullOrEmpty(titleVi)) sb.AppendLine("TitleVi: " + titleVi);
+
+        Action<string, System.Collections.IDictionary> appendDict = (header, dict) =>
+        {
+            if (dict == null || dict.Count == 0) return;
+            sb.AppendLine();
+            sb.AppendLine("--- " + header + " ---");
+            foreach (System.Collections.DictionaryEntry kv in dict)
+            {
+                sb.AppendLine(string.Format("{0} => {1}", kv.Key, kv.Value));
+            }
+        };
+
+        appendDict("WIKILINK", _assistantWikilinkMap);
+        appendDict("INFOBOX", _assistantInfoboxDrafts);
+        appendDict("TEMPLATE", _assistantTemplateDrafts);
+        appendDict("REF", _assistantRefDrafts);
+        appendDict("PROSE", _assistantProseDrafts);
+        appendDict("AUTO", _assistantAutoDrafts);
+        appendDict("INTERWIKI", _assistantInterwikiDrafts);
+
+        sb.AppendLine();
+        sb.AppendLine("--- VĂN BẢN HIỆN TẠI TRONG KHUNG SOẠN THẢO ---");
+        sb.AppendLine(TxtEditorContent != null ? (TxtEditorContent.Text ?? "") : "");
+
+        string baseName = GetDefaultSaveFileName();
+        if (baseName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            baseName = baseName.Substring(0, baseName.Length - 5);
+
+        SaveFileDialog dlg = new SaveFileDialog();
+        dlg.Filter = "Text Export (*.txt)|*.txt";
+        dlg.InitialDirectory = _projectService != null ? _projectService.GetSavesDirectory() : GetProjectRootDir();
+        dlg.FileName = baseName + "_bien_tap.txt";
+        if (dlg.ShowDialog() == true)
+        {
+            EtherEditorNative.Backend.ProjectService.WriteTextAtomic(dlg.FileName, sb.ToString());
+            ShowNotification("Đã xuất dữ liệu biên tập ra tệp: " + Path.GetFileName(dlg.FileName), "Xuất Dữ Liệu", NotificationType.Success, 3500);
+        }
+    }
+    catch (Exception ex)
+    {
+        ShowNotification("Không thể xuất dữ liệu: " + ex.Message, "Lỗi Xuất Dữ Liệu", NotificationType.Error, 4000);
+    }
+}
+
 private void BtnTierAutoRevertAll_Click(object sender, RoutedEventArgs e)
 {
     string savedGlobal = _textBeforeTierAutoApplyAll;
+    if (string.IsNullOrEmpty(savedGlobal))
+    {
+        savedGlobal = _textBeforeWikilinkApply
+                   ?? _textBeforeInfoboxApply
+                   ?? _textBeforeTemplateApply
+                   ?? _textBeforeAutoReplace
+                   ?? _textBeforeProseApply
+                   ?? _textBeforeRefApply
+                   ?? _textBeforeInterwikiApply;
+    }
     _textBeforeTierAutoApplyAll = null;
 
     _isBatchApplyingAssistant = true;
     try
     {
-        BtnAutoRevert_Click(sender, e);
-        BtnTemplateRevert_Click(sender, e);
-        BtnInfoboxRevert_Click(sender, e);
-        BtnWikilinkRevert_Click(sender, e);
-        BtnRefRevert_Click(sender, e);
-        BtnProseRevert_Click(sender, e);
-        BtnInterwikiRevert_Click(sender, e);
-
         if (!string.IsNullOrEmpty(savedGlobal) && TxtEditorContent != null)
         {
             TxtEditorContent.Text = savedGlobal;
         }
+
+        _textBeforeAutoReplace = null;
+        _textBeforeTemplateApply = null;
+        _textBeforeInfoboxApply = null;
+        _textBeforeWikilinkApply = null;
+        _textBeforeRefApply = null;
+        _textBeforeInterwikiApply = null;
+        _textBeforeProseApply = null;
+        _proseHasEditorBackup = false;
+
+        _assistantAppliedAutoLines.Clear();
+        _assistantAppliedTemplates.Clear();
+        _assistantAppliedInfobox.Clear();
+        _assistantAppliedRefs.Clear();
+        _assistantAppliedInterwiki.Clear();
+        _assistantAppliedProseLines.Clear();
+        _assistantWikilinkReverseMap.Clear();
+        _assistantReplacedWikilinks.Clear();
+
+        InvalidateAssistantTabCache();
         UpdateAutoProgressState();
+        UpdateWikilinkProgressState();
     }
     finally
     {
@@ -7750,6 +7858,14 @@ private void BtnTierAutoRevertAll_Click(object sender, RoutedEventArgs e)
         }
     }
     UpdateAllAssistantRevertButtons();
+    if (_currentAssistantTab == "auto") LoadAssistantAuto();
+    else if (_currentAssistantTab == "wikilink") LoadAssistantWikilinks();
+    else if (_currentAssistantTab == "infobox") LoadAssistantInfobox();
+    else if (_currentAssistantTab == "template") LoadAssistantTemplate();
+    else if (_currentAssistantTab == "ref") LoadAssistantRefs();
+    else if (_currentAssistantTab == "prose") LoadAssistantProse();
+    else if (_currentAssistantTab == "interwiki") LoadAssistantInterwiki();
+    ShowNotification("Đã hoàn tác toàn bộ bài viết về trước lúc áp dụng!", "Khôi Phục", NotificationType.Success);
 }
 
 private void BtnTierAutoApplyAll_Click(object sender, RoutedEventArgs e)
@@ -11953,11 +12069,9 @@ _activeTab.TitleEn = TxtTitleEn.Text;
 
 }
 
-UpdateSidebarActionButtonsState();
-
-UpdateDiscordRpcStatus();
-
-}
+            UpdateSidebarActionButtonsState();
+            UpdateDiscordRpcStatus();
+        }
 
 private void TxtTitleVi_TextChanged(object sender, TextChangedEventArgs e)
 
@@ -11971,11 +12085,42 @@ _activeTab.TitleVi = TxtTitleVi.Text;
 
 }
 
-UpdateSidebarActionButtonsState();
+            UpdateSidebarActionButtonsState();
+            UpdateDiscordRpcStatus();
+        }
 
-UpdateDiscordRpcStatus();
-
-}
+        private async void BtnCheckViExists_Click(object sender, RoutedEventArgs e)
+        {
+            string titleVi = TxtTitleVi != null ? (TxtTitleVi.Text ?? "").Trim() : "";
+            if (string.IsNullOrEmpty(titleVi))
+            {
+                ShowNotification("Vui lòng nhập tên bài tiếng Việt trước khi kiểm tra!", "Kiểm tra Wiki VI", NotificationType.Warning);
+                return;
+            }
+            string gameId = GetSelectedGameId();
+            string gameName = GetSelectedGameDisplayName();
+            if (BtnCheckViExists != null) { BtnCheckViExists.IsEnabled = false; BtnCheckViExists.Opacity = 0.6; }
+            try
+            {
+                var checkRes = await _recentChangesService.CheckWikiViPageExistsAsync(gameId, titleVi);
+                if (checkRes.Exists)
+                {
+                    ShowNotification(string.Format("Trang '{0}' ĐÃ TỒN TẠI trên Wiki VI ({1}).", checkRes.NormalizedTitle ?? titleVi, gameName), "Kiểm tra Wiki VI", NotificationType.Warning);
+                }
+                else
+                {
+                    ShowNotification(string.Format("Trang '{0}' CHƯA TỒN TẠI trên Wiki VI ({1}).", titleVi, gameName), "Kiểm tra Wiki VI", NotificationType.Success);
+                }
+            }
+            catch (Exception ex)
+            {
+                ShowNotification("Lỗi kiểm tra Wiki VI: " + ex.Message, "Kiểm tra Wiki VI", NotificationType.Error);
+            }
+            finally
+            {
+                if (BtnCheckViExists != null) { BtnCheckViExists.IsEnabled = true; BtnCheckViExists.Opacity = 1.0; }
+            }
+        }
 
 private void BadgeBotPass_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
 
@@ -12343,15 +12488,16 @@ _currentQueueIndex = newIndex;
 
 string title = _articleQueue[_currentQueueIndex].Trim();
 
-if (TxtTitleEn != null)
-
-{
-
-TxtTitleEn.Text = title;
-
-}
-
-UpdateQueueStatusUI();
+            if (TxtTitleEn != null)
+            {
+                TxtTitleEn.Text = title;
+            }
+            if (TxtTitleVi != null)
+            {
+                string viTitle = LookupSingleTerm(title);
+                TxtTitleVi.Text = !string.IsNullOrEmpty(viTitle) ? viTitle : "";
+            }
+            UpdateQueueStatusUI();
 
 SaveTabSession();
 
@@ -12696,6 +12842,8 @@ if (!string.IsNullOrEmpty(wikitext))
 
 {
 
+if (_activeTab != null) _activeTab.AssistantState = null;
+if (TxtTitleVi != null) TxtTitleVi.Text = "";
 if (TxtEditorContent != null) TxtEditorContent.Text = wikitext;
 UpdateEditorCharCount(wikitext);
 ResetAssistantSession();
@@ -14153,9 +14301,12 @@ tabGrid.Children.Add(topIndicator);
 
 tabGrid.Children.Add(sp);
 
-tabBorder.Child = tabGrid;
-
-tabData.TabBorder = tabBorder;
+            tabBorder.Child = tabGrid;
+            tabData.TabBorder = tabBorder;
+            tabBorder.SizeChanged += (s, args) =>
+            {
+                if (_activeTab != null) AnimateEditorTabIndicator(_activeTab, true);
+            };
 
 tabData.TopIndicator = topIndicator;
 
@@ -16961,11 +17112,40 @@ private void AssistantTextBox_SelectionChanged(object sender, RoutedEventArgs e)
     var tb = e.OriginalSource as TextBox;
     if (tb != null && tb.IsKeyboardFocused && tb != TxtLookupQuery && !tb.IsReadOnly)
     {
+        if (_lastAssistantEnTextBox != null && !ReferenceEquals(_lastAssistantEnTextBox, FindSiblingEnBoxForVi(tb)))
+        {
+            if (_lastAssistantEnTextBox.SelectionLength > 0)
+                _lastAssistantEnTextBox.SelectionLength = 0;
+            _lastSelectedAssistantEnText = "";
+        }
         _lastAssistantEditTextBox = tb;
         _lastAssistantSelStart = tb.SelectionStart;
         _lastAssistantSelLength = tb.SelectionLength;
         _lastAssistantEnInteractedMoreRecently = false;
     }
+}
+
+private static TextBox FindSiblingEnBoxForVi(DependencyObject viBox)
+{
+    if (viBox == null) return null;
+    DependencyObject cur = viBox;
+    for (int depth = 0; depth < 6 && cur != null; depth++)
+    {
+        cur = VisualTreeHelper.GetParent(cur);
+        if (cur == null) break;
+        if (cur is Grid || cur is StackPanel)
+        {
+            int count = VisualTreeHelper.GetChildrenCount(cur);
+            for (int i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(cur, i);
+                if (ReferenceEquals(child, viBox)) continue;
+                var tb = FindTextBoxInElement(child);
+                if (tb != null && tb.IsReadOnly && tb.IsVisible) return tb;
+            }
+        }
+    }
+    return null;
 }
 
 private string _lastSelectedAssistantEnText = "";
@@ -17035,6 +17215,10 @@ public void AttachEnglishAreaContextMenu(FrameworkElement element, Func<string> 
     {
         enTb.SelectionChanged += (s, e) =>
         {
+            if (_lastAssistantEnTextBox != null && !ReferenceEquals(_lastAssistantEnTextBox, enTb) && _lastAssistantEnTextBox.SelectionLength > 0)
+            {
+                _lastAssistantEnTextBox.SelectionLength = 0;
+            }
             _lastAssistantEnTextBox = enTb;
             _lastAssistantEnInteractedMoreRecently = true;
             if (!string.IsNullOrWhiteSpace(enTb.SelectedText))

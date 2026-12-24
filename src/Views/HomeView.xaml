@@ -1116,9 +1116,8 @@
                     <!-- FIELD LABEL & COMBOBOX -->
                     <TextBlock Text="Hãy chọn một trong danh sách:" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" Margin="0,14,0,8"/>
                     <ComboBox x:Name="CboDownloadSource" Style="{StaticResource DarkComboBoxStyle}" SelectedIndex="0" Margin="0,0,0,8">
-                        <ComboBoxItem Content="GitLab (AnimeGameData - Mặc định)"/>
-                        <ComboBoxItem Content="Saccharose Wiki (Dynamic API - Khuyên dùng)"/>
-                        <ComboBoxItem Content="Chạy thử (Mock Download - Không cần mạng)"/>
+                        <ComboBoxItem Content="Dimbreath GitLab / Mero (Mặc định)"/>
+                        <ComboBoxItem Content="Tự động thử lại khi lỗi mạng (Khuyên dùng)"/>
                     </ComboBox>
 
                     <!-- DYNAMIC PROGRESS AREA -->

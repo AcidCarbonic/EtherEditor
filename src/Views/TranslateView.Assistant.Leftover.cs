@@ -412,7 +412,7 @@ namespace EtherEditorNative.Views
                     BorderThickness = new Thickness(0),
                     IsReadOnly = true,
                     IsReadOnlyCaretVisible = false,
-                    IsInactiveSelectionHighlightEnabled = true,
+                    IsInactiveSelectionHighlightEnabled = false,
                     Cursor = System.Windows.Input.Cursors.IBeam,
                     VerticalAlignment = VerticalAlignment.Center
                 };

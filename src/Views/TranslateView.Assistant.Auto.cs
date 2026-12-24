@@ -2121,7 +2121,7 @@ namespace EtherEditorNative.Views
                 AcceptsReturn = true,
                 IsReadOnly = true,
                 IsReadOnlyCaretVisible = true,
-                IsInactiveSelectionHighlightEnabled = true,
+                IsInactiveSelectionHighlightEnabled = false,
                 SelectionBrush = isLight ? (SolidColorBrush)new SolidColorBrush((Color)ColorConverter.ConvertFromString("#bfdbfe")) : new SolidColorBrush((Color)ColorConverter.ConvertFromString("#264f78")),
                 Cursor = Cursors.IBeam,
                 VerticalAlignment = VerticalAlignment.Center
@@ -2177,6 +2177,23 @@ namespace EtherEditorNative.Views
                 _assistantAutoDrafts[lineNum] = txtVi.Text;
                 UpdateAutoProgressState();
             };
+
+            var headerAutoMatch = Regex.Match(lineText ?? "", @"^(?<prefix>={2,}\s*)(?<content>.*?)(?<suffix>\s*={2,})$");
+            if (headerAutoMatch.Success)
+            {
+                txtVi.LostFocus += (s, ev) =>
+                {
+                    string raw = (txtVi.Text ?? "").Trim();
+                    if (!string.IsNullOrEmpty(raw) && !Regex.IsMatch(raw, @"^={2,}.*={2,}$"))
+                    {
+                        string inner = raw.Trim('=').Trim();
+                        if (!string.IsNullOrEmpty(inner))
+                        {
+                            txtVi.Text = headerAutoMatch.Groups["prefix"].Value + inner + headerAutoMatch.Groups["suffix"].Value;
+                        }
+                    }
+                };
+            }
 
             border.MouseEnter += (s, ev) =>
             {

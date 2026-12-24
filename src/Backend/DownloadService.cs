@@ -306,16 +306,16 @@ namespace EtherEditorNative.Backend
             if (cancellationToken.IsCancellationRequested) return false;
 
             // 2. STAGE 2: MERGE MULTI-FILE PARTS INTO MERGED GAME JSON
-            if (progressCallback != null) progressCallback(75, "75%", "ĐANG GỘP CÁC PHÂN ĐOẠN DATA...");
-            await Task.Delay(300, cancellationToken).ConfigureAwait(false);
+            if (progressCallback != null) progressCallback(75, "75%", "Đang gộp dữ liệu Anh – Việt...");
+            await Task.Delay(150, cancellationToken).ConfigureAwait(false);
 
             string mergedJsonPath = Path.Combine(_gameDataDir, string.Format("{0}.json", gameId));
             bool mergeSuccess = MergeMultiFileParts(config, mergedJsonPath);
             if (!mergeSuccess || cancellationToken.IsCancellationRequested) return false;
 
             // 3. STAGE 3: INGEST MERGED DATA INTO SQLITE DATABASE
-            if (progressCallback != null) progressCallback(90, "90%", "NẠP VÀO SQLITE DATABASE (bot_data.db)...");
-            await Task.Delay(300, cancellationToken).ConfigureAwait(false);
+            if (progressCallback != null) progressCallback(88, "88%", "Đang nạp vào CSDL (bot_data.db)...");
+            await Task.Delay(150, cancellationToken).ConfigureAwait(false);
 
             try
             {
@@ -323,7 +323,11 @@ namespace EtherEditorNative.Backend
                 _databaseService.PopulateGamesTable();
                 _databaseService.PopulateGameDataFromJson((msg, pct) =>
                 {
-                    if (progressCallback != null) progressCallback(90 + (pct * 0.08), string.Format("{0}%", (int)(90 + (pct * 0.08))), msg);
+                    if (progressCallback != null)
+                    {
+                        double overall = 88 + (pct * 0.11);
+                        progressCallback(overall, string.Format("{0}%", (int)overall), msg);
+                    }
                 }, gameId);
                 
                 SaveGameVersion(gameId, GetGameVersion(gameId));
@@ -335,12 +339,13 @@ namespace EtherEditorNative.Backend
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine("Database Ingestion Exception: " + ex.Message);
+                return false;
             }
 
-            // 4. STAGE 4: CLEANUP TEMP EN/VI MULTI-FILES TO SAVE DISK SPACE (KEEP ONLY SQLITE DB & MERGED FILE)
+            // 4. STAGE 4: CLEANUP TEMP EN/VI MULTI-FILES TO SAVE DISK SPACE
             CleanUpTempFiles(config);
 
-            if (progressCallback != null) progressCallback(100, "100%", "HOÀN TẤT VÀ TỐI ƯU CSDL!");
+            if (progressCallback != null) progressCallback(100, "100%", "Hoàn tất và tối ưu CSDL!");
             return true;
         }
 
@@ -350,57 +355,92 @@ namespace EtherEditorNative.Backend
             string url = GetRawUrl(config.RepoUrl, config.Branch, sourcePath);
             string tempFile = destPath + ".tmp";
 
-            try
+            for (int attempt = 1; attempt <= 2; attempt++)
             {
-                using (var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
+                bool shouldRetry = false;
+                try
                 {
-                    if (!response.IsSuccessStatusCode) return false;
-
-                    long totalBytes = response.Content.Headers.ContentLength ?? -1;
-                    long downloadedBytes = 0;
-
-                    using (var stream = await response.Content.ReadAsStreamAsync())
-                    using (var fileStream = new FileStream(tempFile, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true))
+                    using (var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
                     {
-                        byte[] buffer = new byte[65536];
-                        int bytesRead;
-                        while ((bytesRead = await stream.ReadAsync(buffer, 0, buffer.Length, cancellationToken)) > 0)
+                        if (!response.IsSuccessStatusCode)
                         {
-                            if (cancellationToken.IsCancellationRequested)
+                            if (attempt < 2 && !cancellationToken.IsCancellationRequested)
                             {
-                                try { File.Delete(tempFile); } catch { }
+                                shouldRetry = true;
+                            }
+                            else
+                            {
                                 return false;
                             }
+                        }
+                        else
+                        {
+                            long totalBytes = response.Content.Headers.ContentLength ?? -1;
+                            long downloadedBytes = 0;
+                            var sw = System.Diagnostics.Stopwatch.StartNew();
+                            long lastReportMs = -200;
 
-                            await fileStream.WriteAsync(buffer, 0, bytesRead, cancellationToken);
-                            downloadedBytes += bytesRead;
-
-                            if (progressCallback != null)
+                            using (var stream = await response.Content.ReadAsStreamAsync())
+                            using (var fileStream = new FileStream(tempFile, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true))
                             {
-                                double filePct = totalBytes > 0 ? (double)downloadedBytes / totalBytes : 0.5;
-                                double overallStagePct = ((currentFileIndex - 1) + filePct) / totalFiles * 70; // 0 - 70% range for downloads
-                                double mbDownloaded = (double)downloadedBytes / (1024 * 1024);
+                                byte[] buffer = new byte[65536];
+                                int bytesRead;
+                                while ((bytesRead = await stream.ReadAsync(buffer, 0, buffer.Length, cancellationToken)) > 0)
+                                {
+                                    if (cancellationToken.IsCancellationRequested)
+                                    {
+                                        try { File.Delete(tempFile); } catch { }
+                                        return false;
+                                    }
 
-                                string statusMsg = string.Format("TẢI {0} {1} ({2:F1} MB)...", partKey.ToUpper(), langKey.ToUpper(), mbDownloaded);
-                                progressCallback(overallStagePct, string.Format("{0}%", (int)overallStagePct), statusMsg);
+                                    await fileStream.WriteAsync(buffer, 0, bytesRead, cancellationToken);
+                                    downloadedBytes += bytesRead;
+
+                                    if (progressCallback != null && sw.ElapsedMilliseconds - lastReportMs >= 120)
+                                    {
+                                        lastReportMs = sw.ElapsedMilliseconds;
+                                        double filePct = totalBytes > 0
+                                            ? (double)downloadedBytes / totalBytes
+                                            : Math.Min(0.95, downloadedBytes / (40.0 * 1024 * 1024));
+                                        double overallStagePct = ((currentFileIndex - 1) + filePct) / totalFiles * 72;
+                                        double mbDownloaded = (double)downloadedBytes / (1024 * 1024);
+
+                                        string statusMsg = totalBytes > 0
+                                            ? string.Format("Đang tải {0} ({1}) [{2}/{3}] — {4:F1} / {5:F1} MB", partKey.ToUpper(), langKey.ToUpper(), currentFileIndex, totalFiles, mbDownloaded, (double)totalBytes / (1024 * 1024))
+                                            : string.Format("Đang tải {0} ({1}) [{2}/{3}] — {4:F1} MB", partKey.ToUpper(), langKey.ToUpper(), currentFileIndex, totalFiles, mbDownloaded);
+                                        progressCallback(overallStagePct, string.Format("{0}%", (int)overallStagePct), statusMsg);
+                                    }
+                                }
                             }
+
+                            if (File.Exists(destPath)) File.Delete(destPath);
+                            File.Move(tempFile, destPath);
+
+                            CheckAndDecompressGzip(destPath);
+                            return true;
                         }
                     }
                 }
+                catch (OperationCanceledException)
+                {
+                    if (File.Exists(tempFile)) try { File.Delete(tempFile); } catch { }
+                    return false;
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine("Download Exception: " + ex.Message);
+                    if (File.Exists(tempFile)) try { File.Delete(tempFile); } catch { }
+                    if (attempt >= 2) return false;
+                    shouldRetry = true;
+                }
 
-                if (File.Exists(destPath)) File.Delete(destPath);
-                File.Move(tempFile, destPath);
-
-                // Decompress GZIP if needed
-                CheckAndDecompressGzip(destPath);
-                return true;
+                if (shouldRetry)
+                {
+                    try { await Task.Delay(800, cancellationToken).ConfigureAwait(false); }
+                    catch { return false; }
+                }
             }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine("Download Exception: " + ex.Message);
-                if (File.Exists(tempFile)) try { File.Delete(tempFile); } catch { }
-                return false;
-            }
+            return false;
         }
 
         private void CheckAndDecompressGzip(string filePath)

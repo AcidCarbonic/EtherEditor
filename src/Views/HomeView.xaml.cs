@@ -1902,6 +1902,7 @@ namespace EtherEditorNative.Views
 
             string gameIdToDownload = _selectedDownloadGameId;
             bool success = false;
+            string downloadError = null;
 
             try
             {
@@ -1917,9 +1918,10 @@ namespace EtherEditorNative.Views
             {
                 success = false;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 success = false;
+                downloadError = ex.Message;
             }
 
             _isDownloading = false;
@@ -1942,7 +1944,8 @@ namespace EtherEditorNative.Views
             }
             else
             {
-                ShowAlert("Thất bại", "Có lỗi xảy ra trong quá trình tải dữ liệu cho dự án " + gameIdToDownload.ToUpper() + ". Vui lòng kiểm tra lại kết nối mạng!");
+                string errDetail = !string.IsNullOrWhiteSpace(downloadError) ? ("\nChi tiết: " + downloadError) : "";
+                ShowAlert("Thất bại", "Có lỗi xảy ra trong quá trình tải dữ liệu cho dự án " + gameIdToDownload.ToUpper() + ". Vui lòng kiểm tra lại kết nối mạng!" + errDetail);
             }
         }
 
@@ -2017,12 +2020,12 @@ namespace EtherEditorNative.Views
 
         private void UpdateProgress(double val, string percent, string statusText)
         {
-            Dispatcher.Invoke(() =>
+            Dispatcher.BeginInvoke(new Action(() =>
             {
-                PbOverall.Value = val;
-                TxtProgressPercent.Text = percent;
-                TxtProgressStatus.Text = statusText;
-            });
+                if (PbOverall != null) PbOverall.Value = val;
+                if (TxtProgressPercent != null) TxtProgressPercent.Text = percent;
+                if (TxtProgressStatus != null) TxtProgressStatus.Text = statusText;
+            }));
         }
     }
 }

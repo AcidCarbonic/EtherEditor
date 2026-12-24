@@ -827,6 +827,95 @@ namespace EtherEditorNative.Views
                 };
                 Grid.SetColumn(catHeaderTxt, 0);
 
+                var catActionStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+
+                var btnExportGl = new Button
+                {
+                    Content = "⬆ Xuất",
+                    Style = (Style)FindResource("VsLightSecondaryBtn"),
+                    Height = 22,
+                    Padding = new Thickness(6, 0, 6, 0),
+                    Margin = new Thickness(0, 0, 4, 0),
+                    FontSize = 10.5,
+                    ToolTip = "Xuất từ điển ưu tiên ra tệp JSON để đồng bộ",
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                btnExportGl.Click += (s, e) =>
+                {
+                    try
+                    {
+                        var dlg = new Microsoft.Win32.SaveFileDialog
+                        {
+                            Title = "Xuất từ điển ưu tiên",
+                            Filter = "JSON files (*.json)|*.json|All files (*.*)|*.*",
+                            FileName = "ether_glossary_sync.json"
+                        };
+                        if (dlg.ShowDialog() == true)
+                        {
+                            var ser = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+                            string json = ser.Serialize(GlossaryService.Instance.GetCategorizedGlossary());
+                            System.IO.File.WriteAllText(dlg.FileName, json, System.Text.Encoding.UTF8);
+                            ShowNotification("Đã xuất từ điển ưu tiên thành công!", "Đồng Bộ Từ Điển", NotificationType.Success);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        ShowNotification("Lỗi xuất từ điển: " + ex.Message, "Đồng Bộ Từ Điển", NotificationType.Error);
+                    }
+                };
+
+                var btnImportGl = new Button
+                {
+                    Content = "⬇ Đồng bộ",
+                    Style = (Style)FindResource("VsLightSecondaryBtn"),
+                    Height = 22,
+                    Padding = new Thickness(6, 0, 6, 0),
+                    Margin = new Thickness(0, 0, 4, 0),
+                    FontSize = 10.5,
+                    ToolTip = "Nhập và gộp từ điển ưu tiên từ tệp JSON",
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                btnImportGl.Click += (s, e) =>
+                {
+                    try
+                    {
+                        var dlg = new Microsoft.Win32.OpenFileDialog
+                        {
+                            Title = "Nhập & đồng bộ từ điển ưu tiên",
+                            Filter = "JSON files (*.json)|*.json|All files (*.*)|*.*"
+                        };
+                        if (dlg.ShowDialog() == true)
+                        {
+                            string json = System.IO.File.ReadAllText(dlg.FileName, System.Text.Encoding.UTF8);
+                            var ser = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+                            int synced = 0;
+                            var nested = ser.Deserialize<Dictionary<string, Dictionary<string, string>>>(json);
+                            if (nested != null)
+                            {
+                                foreach (var catKvp in nested)
+                                {
+                                    if (catKvp.Value == null) continue;
+                                    foreach (var termKvp in catKvp.Value)
+                                    {
+                                        if (!string.IsNullOrWhiteSpace(termKvp.Key) && !string.IsNullOrWhiteSpace(termKvp.Value))
+                                        {
+                                            GlossaryService.Instance.AddTermToCategory(catKvp.Key, termKvp.Key.Trim(), termKvp.Value.Trim());
+                                            synced++;
+                                        }
+                                    }
+                                }
+                            }
+                            GlossaryService.Instance.SaveCategorizedGlossary();
+                            RenderDrawerGlossaryUI();
+                            ShowNotification(string.Format("Đã đồng bộ {0} thuật ngữ vào từ điển ưu tiên!", synced), "Đồng Bộ Từ Điển", NotificationType.Success);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        ShowNotification("Lỗi đồng bộ từ điển: " + ex.Message, "Đồng Bộ Từ Điển", NotificationType.Error);
+                    }
+                };
+
                 var btnAddInCat = new Button
                 {
                     Content = "+ Thêm",
@@ -853,10 +942,13 @@ namespace EtherEditorNative.Views
                     }
                     RenderDrawerGlossaryUI();
                 };
-                Grid.SetColumn(btnAddInCat, 1);
+                catActionStack.Children.Add(btnExportGl);
+                catActionStack.Children.Add(btnImportGl);
+                catActionStack.Children.Add(btnAddInCat);
+                Grid.SetColumn(catActionStack, 1);
 
                 catHeaderGrid.Children.Add(catHeaderTxt);
-                catHeaderGrid.Children.Add(btnAddInCat);
+                catHeaderGrid.Children.Add(catActionStack);
                 catHeaderBorder.Child = catHeaderGrid;
                 StackDrawerGlossaryItems.Children.Add(catHeaderBorder);
 
@@ -1447,6 +1539,23 @@ namespace EtherEditorNative.Views
 
                 int totalCount = (result != null) ? result.TotalCount : 0;
                 var items = (result != null && result.Items != null) ? result.Items : new List<GameDataRecord>();
+
+                if (page == 1 && !string.IsNullOrWhiteSpace(query) && GlossaryService.Instance != null)
+                {
+                    var glossaryMap = GlossaryService.Instance.GetGlossary();
+                    string gVi;
+                    if (glossaryMap != null && glossaryMap.TryGetValue(query.Trim(), out gVi) && !string.IsNullOrWhiteSpace(gVi))
+                    {
+                        items.Insert(0, new GameDataRecord
+                        {
+                            GameId = selectedGame,
+                            ItemId = "⭐ TỪ ĐIỂN ƯU TIÊN",
+                            NameEn = query.Trim(),
+                            NameVi = gVi.Trim()
+                        });
+                        totalCount++;
+                    }
+                }
 
                 if (_logicService != null && !string.IsNullOrWhiteSpace(query))
                 {

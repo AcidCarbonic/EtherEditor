@@ -836,7 +836,16 @@ namespace EtherEditorNative.Backend
                 try
                 {
                     var subIds = GetSubGameIds(gameId);
-                    var candidates = GetTermSearchVariants(term);
+                    var rawCandidates = GetTermSearchVariants(term);
+                    var candidates = new List<string>();
+                    foreach (var c in rawCandidates)
+                    {
+                        if (!string.IsNullOrWhiteSpace(c))
+                        {
+                            string lc = c.Trim().ToLowerInvariant();
+                            if (!candidates.Contains(lc)) candidates.Add(lc);
+                        }
+                    }
                     if (candidates.Count == 0) return results;
 
                     var ph = new List<string>();
@@ -852,7 +861,7 @@ namespace EtherEditorNative.Backend
                         sql = string.Format(@"
                             SELECT DISTINCT name_vi 
                             FROM game_data 
-                            WHERE game_id IN ({0}) AND name_en IN ({1}) AND name_vi != '' AND name_vi IS NOT NULL
+                            WHERE game_id IN ({0}) AND LOWER(name_en) IN ({1}) AND name_vi != '' AND name_vi IS NOT NULL
                             LIMIT {2}", gPhList, candPh, limit);
                     }
                     else
@@ -860,7 +869,7 @@ namespace EtherEditorNative.Backend
                         sql = string.Format(@"
                             SELECT DISTINCT name_vi 
                             FROM game_data 
-                            WHERE name_en IN ({0}) AND name_vi != '' AND name_vi IS NOT NULL
+                            WHERE LOWER(name_en) IN ({0}) AND name_vi != '' AND name_vi IS NOT NULL
                             LIMIT {1}", candPh, limit);
                     }
 
@@ -1095,6 +1104,15 @@ namespace EtherEditorNative.Backend
                 return string.Format("{0} {1} {2}", maxVi, numPart, termVi);
             }
 
+            // Dạng "ATK +40%", "SPD -20%"
+            var statPrefixMatch = Regex.Match(trimmed, @"^([A-Za-z]+(?:\s+[A-Za-z]+)*)\s*([+-]\s*\d+(?:[.,]\d+)?%?)$");
+            if (statPrefixMatch.Success)
+            {
+                string termVi = TranslateStatName(gameId, statPrefixMatch.Groups[1].Value);
+                string numPart = Regex.Replace(statPrefixMatch.Groups[2].Value, @"\s+", "");
+                return string.Format("{0} {1}", termVi, numPart);
+            }
+
             // Dạng "1500% ATK", "4% Max HP", "2 Turns"
             var statMatch = Regex.Match(trimmed, @"^(\d+(?:[.,]\d+)?%?)\s+([A-Za-z]+(?:\s+[A-Za-z]+)*)$");
             if (statMatch.Success)
@@ -1118,36 +1136,39 @@ namespace EtherEditorNative.Backend
                 ? Regex.Replace(sourceText, @"<ref\b[^>]*>[\s\S]*?</ref>|<ref\b[^>]*/>", "", RegexOptions.IgnoreCase)
                 : sourceText;
 
-            var matches = Regex.Matches(mainText, @"\(\s*'{2,3}([^()]+?)'{2,3}([^()]*)\)");
+            var matches = Regex.Matches(mainText, @"\(\s*'{2,3}[^()]+\)");
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (Match m in matches)
             {
-                string inner = m.Groups[1].Value.Trim();
-                if (string.IsNullOrEmpty(inner)) continue;
-                string trailing = m.Groups[2].Value.Trim();
-
-                string viInner;
-                if (inner.Contains(","))
+                string rawParen = m.Value;
+                string translatedParen = Regex.Replace(rawParen, @"('{2,3})([^'()]+?)(\1)", innerMatch =>
                 {
-                    var segs = inner.Split(',');
-                    var viSegs = new List<string>(segs.Length);
-                    foreach (var seg in segs)
+                    string quote = innerMatch.Groups[1].Value;
+                    string inner = innerMatch.Groups[2].Value.Trim();
+                    if (string.IsNullOrEmpty(inner)) return innerMatch.Value;
+
+                    string viInner;
+                    if (inner.Contains(","))
                     {
-                        string tSeg = TranslateParentheticalSegment(gameId, seg);
-                        if (!string.IsNullOrEmpty(tSeg)) viSegs.Add(tSeg);
+                        var segs = inner.Split(',');
+                        var viSegs = new List<string>(segs.Length);
+                        foreach (var seg in segs)
+                        {
+                            string tSeg = TranslateParentheticalSegment(gameId, seg);
+                            if (!string.IsNullOrEmpty(tSeg)) viSegs.Add(tSeg);
+                        }
+                        viInner = string.Join(", ", viSegs);
                     }
-                    viInner = string.Join(", ", viSegs);
-                }
-                else
-                {
-                    viInner = TranslateParentheticalSegment(gameId, inner);
-                }
+                    else
+                    {
+                        viInner = TranslateParentheticalSegment(gameId, inner);
+                    }
+                    return quote + viInner + quote;
+                });
 
-                string label = string.Format("('''{0}''')", viInner);
-                string insertText = string.Format("('''{0}'''{1})", viInner, trailing);
-                if (seen.Add(insertText))
+                if (seen.Add(translatedParen))
                 {
-                    notes.Add(Tuple.Create(label, insertText));
+                    notes.Add(Tuple.Create(translatedParen, translatedParen));
                 }
             }
             return notes;
@@ -1743,10 +1764,31 @@ namespace EtherEditorNative.Backend
 
                     string whereSql = whereClauses.Count > 0 ? string.Join(" AND ", whereClauses.ToArray()) : "1=1";
 
-                    // 1. SELECT PAGINATED (luon xep ngan -> dai cho truy van tu 3 ky tu tro len; ponytail: bo qua sort toan cuc voi q < 3 de tranh quet cham 700MB)
-                    string orderSql = q.Length >= 3
-                        ? "ORDER BY LENGTH(COALESCE(NULLIF(name_en, ''), description_en, '')) ASC"
-                        : "";
+                    // 1. SELECT PAGINATED (uu tien khop chinh xac / bat dau bang / ten truoc mo ta, sau do moi den do dai ngan -> dai)
+                    var orderBoundStrings = new List<string>();
+                    string orderSql;
+                    if (!string.IsNullOrEmpty(q) && !q.Contains("%"))
+                    {
+                        string prefixPat = searchPattern + "%";
+                        orderSql = @"ORDER BY CASE
+                            WHEN LOWER(name_en) = ? OR LOWER(name_vi) = ? THEN 0
+                            WHEN LOWER(name_en) LIKE ? OR LOWER(name_vi) LIKE ? THEN 1
+                            WHEN name_en LIKE ? OR name_vi LIKE ? THEN 2
+                            ELSE 3
+                        END ASC, LENGTH(COALESCE(NULLIF(name_en, ''), description_en, '')) ASC";
+                        orderBoundStrings.Add(searchPattern);
+                        orderBoundStrings.Add(searchPattern);
+                        orderBoundStrings.Add(prefixPat);
+                        orderBoundStrings.Add(prefixPat);
+                        orderBoundStrings.Add(likePattern);
+                        orderBoundStrings.Add(likePattern);
+                    }
+                    else
+                    {
+                        orderSql = q.Length >= 3
+                            ? "ORDER BY LENGTH(COALESCE(NULLIF(name_en, ''), description_en, '')) ASC"
+                            : "";
+                    }
                     string selectSql = string.Format(@"
                         SELECT item_id, name_en, name_vi, description_en, description_vi, game_id 
                         FROM game_data 
@@ -1761,6 +1803,10 @@ namespace EtherEditorNative.Backend
                         for (int i = 0; i < boundStrings.Count; i++)
                         {
                             BindText(selectStmt, bindIndex++, boundStrings[i]);
+                        }
+                        for (int i = 0; i < orderBoundStrings.Count; i++)
+                        {
+                            BindText(selectStmt, bindIndex++, orderBoundStrings[i]);
                         }
 
                         // LIMIT & OFFSET

@@ -1096,9 +1096,17 @@ namespace EtherEditorNative.Views
                     element.TextRunProperties.SetTypographyProperties(NoLigaturesTypographyProperties.Instance);
                 });
                 string lineText = CurrentContext.Document.GetText(line);
-                List<HighlightToken> tokens = _owner._syntaxMode == "WikiText"
-                    ? TokenizeWikiTextLine(lineText)
-                    : TokenizeWikiLinkLine(lineText);
+                List<HighlightToken> tokens;
+                try
+                {
+                    tokens = _owner._syntaxMode == "WikiText"
+                        ? TokenizeWikiTextLine(lineText)
+                        : TokenizeWikiLinkLine(lineText);
+                }
+                catch
+                {
+                    return;
+                }
 
                 int offset = line.Offset;
                 for (int i = 0; i < tokens.Count; i++)
@@ -1250,14 +1258,23 @@ namespace EtherEditorNative.Views
                 while (endEqualsCount < line.Length && line[line.Length - 1 - endEqualsCount] == '=') endEqualsCount++;
 
                 int equalsCount = Math.Min(startEqualsCount, endEqualsCount);
-                string startMarks = line.Substring(0, equalsCount);
-                string middle = line.Substring(equalsCount, line.Length - 2 * equalsCount);
-                string endMarks = line.Substring(line.Length - equalsCount);
+                int middleLen = line.Length - 2 * equalsCount;
+                if (equalsCount > 0 && middleLen > 0)
+                {
+                    string startMarks = line.Substring(0, equalsCount);
+                    string middle = line.Substring(equalsCount, middleLen);
+                    string endMarks = line.Substring(line.Length - equalsCount);
 
-                tokens.Add(new HighlightToken { Text = startMarks, Foreground = HeadingMarkBrush, Weight = FontWeights.Bold });
-                tokens.Add(new HighlightToken { Text = middle, Foreground = HeadingTitleBrush, Weight = FontWeights.Bold });
-                tokens.Add(new HighlightToken { Text = endMarks, Foreground = HeadingMarkBrush, Weight = FontWeights.Bold });
-                return tokens;
+                    tokens.Add(new HighlightToken { Text = startMarks, Foreground = HeadingMarkBrush, Weight = FontWeights.Bold });
+                    tokens.Add(new HighlightToken { Text = middle, Foreground = HeadingTitleBrush, Weight = FontWeights.Bold });
+                    tokens.Add(new HighlightToken { Text = endMarks, Foreground = HeadingMarkBrush, Weight = FontWeights.Bold });
+                    return tokens;
+                }
+                if (equalsCount > 0)
+                {
+                    tokens.Add(new HighlightToken { Text = line, Foreground = HeadingMarkBrush, Weight = FontWeights.Bold });
+                    return tokens;
+                }
             }
 
             // 5. MediaWiki Tables: {| class="wikitable", |}, |-, !, |

@@ -1686,15 +1686,13 @@ namespace EtherEditorNative.Views
             BtnProseRevert.Opacity = canRevert ? 1.0 : 0.4;
             if (BtnApplyAllProse != null)
             {
-                bool canApply = !_proseHasEditorBackup && string.IsNullOrEmpty(_textBeforeProseApply);
-                BtnApplyAllProse.IsEnabled = canApply;
-                BtnApplyAllProse.Opacity = canApply ? 1.0 : 0.4;
+                BtnApplyAllProse.IsEnabled = true;
+                BtnApplyAllProse.Opacity = 1.0;
             }
         }
 
         private void BtnProseRevert_Click(object sender, RoutedEventArgs e)
         {
-            BtnRefRevert_Click(sender, e);
             var checkedCards = _activeProseCards.Where(c => c.CheckBox != null && c.CheckBox.IsChecked == true).ToList();
             bool isAll = (checkedCards.Count == 0 || checkedCards.Count == _activeProseCards.Count);
             var targetCards = isAll ? _activeProseCards : checkedCards;
@@ -1993,7 +1991,7 @@ namespace EtherEditorNative.Views
                 IsReadOnly = true,
                 IsReadOnlyCaretVisible = true,
                 Cursor = Cursors.IBeam,
-                IsInactiveSelectionHighlightEnabled = true,
+                IsInactiveSelectionHighlightEnabled = false,
                 SelectionBrush = isLight ? (SolidColorBrush)new SolidColorBrush((Color)ColorConverter.ConvertFromString("#bfdbfe")) : new SolidColorBrush((Color)ColorConverter.ConvertFromString("#264f78")),
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -2037,11 +2035,19 @@ namespace EtherEditorNative.Views
                 }
                 if (string.IsNullOrEmpty(target)) continue;
 
-                // Điều kiện xuất hiện chip: bắt buộc đã điền field VI trong tab Wikilink
+                // Điều kiện xuất hiện chip: lấy từ tab Wikilink hoặc tra cứu trực tiếp CSDL / từ điển ưu tiên
                 string viFromTab = "";
                 if (_assistantWikilinkMap != null && _assistantWikilinkMap.ContainsKey(target) && !string.IsNullOrWhiteSpace(_assistantWikilinkMap[target]))
                 {
                     viFromTab = _assistantWikilinkMap[target].Trim();
+                }
+                if (string.IsNullOrEmpty(viFromTab))
+                {
+                    string lookedUp = LookupTermWithPriority(target);
+                    if (!string.IsNullOrWhiteSpace(lookedUp))
+                    {
+                        viFromTab = lookedUp.Trim();
+                    }
                 }
                 if (string.IsNullOrEmpty(viFromTab)) continue;
 
@@ -2088,14 +2094,10 @@ namespace EtherEditorNative.Views
                 Margin = new Thickness(0, 0, 0, 0)
             };
 
-            string initialVal = displayOrigText;
+            string initialVal = "";
             if (_assistantProseDrafts.ContainsKey(lineNum))
             {
                 initialVal = StripSectionTags(_assistantProseDrafts[lineNum]);
-            }
-            else
-            {
-                _assistantProseDrafts[lineNum] = displayOrigText;
             }
 
             var txtVi = new TextBox
@@ -2595,8 +2597,12 @@ namespace EtherEditorNative.Views
                         string pureVi = linked.Replace("[[", "").Replace("]]", "").Trim();
 
                         bool isPipedSource = !string.IsNullOrEmpty(raw) && raw.Contains("|");
-                        bool hasFormattedWikilink = cur.Contains(linked) ||
-                            (!string.IsNullOrEmpty(pureVi) && cur.IndexOf("[[" + pureVi + "|", StringComparison.OrdinalIgnoreCase) >= 0);
+                        string pureViBase = (!string.IsNullOrEmpty(pureVi) && pureVi.Contains("#"))
+                            ? pureVi.Substring(0, pureVi.IndexOf('#')).Trim()
+                            : pureVi;
+                        bool hasFormattedWikilink = cur.IndexOf(linked, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            (!string.IsNullOrEmpty(pureVi) && Regex.IsMatch(cur, @"\[\[\s*" + Regex.Escape(pureVi) + @"(?:\s*\|[^\]]*)?\s*\]\]", RegexOptions.IgnoreCase)) ||
+                            (!string.IsNullOrEmpty(pureViBase) && pureViBase != pureVi && Regex.IsMatch(cur, @"\[\[\s*" + Regex.Escape(pureViBase) + @"\s*#[^\]|]*(?:\s*\|[^\]]*)?\s*\]\]", RegexOptions.IgnoreCase));
                         bool hasEnTarget = !string.IsNullOrEmpty(target) && cur.Contains(target);
                         bool hasPureVi = !string.IsNullOrEmpty(pureVi) && !pureVi.Equals(target, StringComparison.OrdinalIgnoreCase) && cur.Contains(pureVi);
 

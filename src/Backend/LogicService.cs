@@ -906,6 +906,8 @@ namespace EtherEditorNative.Backend
             res = Regex.Replace(res, @"\bEffect\s+Hit\s+Rate\b", "Chính Xác Hiệu Ứng", RegexOptions.IgnoreCase);
             res = Regex.Replace(res, @"\bEffect\s+RES\b", "Kháng Hiệu Ứng", RegexOptions.IgnoreCase);
             res = Regex.Replace(res, @"\bEnergy\s+Regeneration\s+Rate\b", "Hiệu Suất Hồi Năng Lượng", RegexOptions.IgnoreCase);
+            res = Regex.Replace(res, @"\bTurns?\b", "Hiệp", RegexOptions.IgnoreCase);
+            res = Regex.Replace(res, @"\bStacks?\b", "Tầng", RegexOptions.IgnoreCase);
             return res;
         }
 
