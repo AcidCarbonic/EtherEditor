@@ -9795,7 +9795,8 @@ MenuItem miUpdate = CreateVsMenuItem("🔄", "Kiểm tra cập nhật", async (s
     string errMsg = null;
     string tagName = "";
     string htmlUrl = "https://github.com/" + githubRepo.Trim('/') + "/releases";
-    string zipUrl = "";
+    string pkgUrl = "";
+    bool isRarPkg = false;
     try
     {
         using (var client = new System.Net.Http.HttpClient())
@@ -9808,8 +9809,17 @@ MenuItem miUpdate = CreateVsMenuItem("🔄", "Kiểm tra cập nhật", async (s
             if (tagMatch.Success) tagName = tagMatch.Groups[1].Value;
             var urlMatch = System.Text.RegularExpressions.Regex.Match(json, "\"html_url\"\\s*:\\s*\"([^\"]+)\"");
             if (urlMatch.Success) htmlUrl = urlMatch.Groups[1].Value;
-            var zipMatch = System.Text.RegularExpressions.Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.zip)\"");
-            if (zipMatch.Success) zipUrl = zipMatch.Groups[1].Value;
+            var rarMatch = System.Text.RegularExpressions.Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.rar)\"", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (rarMatch.Success)
+            {
+                pkgUrl = rarMatch.Groups[1].Value;
+                isRarPkg = true;
+            }
+            else
+            {
+                var zipMatch = System.Text.RegularExpressions.Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.zip)\"", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (zipMatch.Success) pkgUrl = zipMatch.Groups[1].Value;
+            }
         }
     }
     catch (Exception ex)
@@ -9831,29 +9841,29 @@ MenuItem miUpdate = CreateVsMenuItem("🔄", "Kiểm tra cập nhật", async (s
 
     if (hasNewer)
     {
-        bool hasZip = !string.IsNullOrEmpty(zipUrl);
+        bool hasPkg = !string.IsNullOrEmpty(pkgUrl);
         var res = await ShowConfirmModalAsync(
             "Có bản cập nhật mới!",
-            "Phiên bản mới: " + tagName + "\nPhiên bản hiện tại: " + currentVersion + (hasZip ? "\n\nỨng dụng sẽ tự tải, giải nén và khởi động lại." : "\n\nBạn có muốn mở trang tải về trên GitHub không?"),
-            hasZip ? "Cập nhật ngay" : "Mở GitHub",
+            "Phiên bản mới: " + tagName + "\nPhiên bản hiện tại: " + currentVersion + (hasPkg ? "\n\nỨng dụng sẽ tự tải, giải nén và khởi động lại." : "\n\nBạn có muốn mở trang tải về trên GitHub không?"),
+            hasPkg ? "Cập nhật ngay" : "Mở GitHub",
             "Để sau");
         if (res == MessageBoxResult.Yes)
         {
-            if (!hasZip)
+            if (!hasPkg)
             {
                 try { System.Diagnostics.Process.Start(htmlUrl); } catch { }
                 return;
             }
             string dlErr = null;
-            string tempZip = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "EtherEditorUpdate.zip");
+            string tempPkg = System.IO.Path.Combine(System.IO.Path.GetTempPath(), isRarPkg ? "EtherEditorUpdate.rar" : "EtherEditorUpdate.zip");
             try
             {
                 using (var dlClient = new System.Net.Http.HttpClient())
                 {
                     dlClient.Timeout = TimeSpan.FromMinutes(3);
                     dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("EtherEditor");
-                    byte[] data = await dlClient.GetByteArrayAsync(zipUrl);
-                    System.IO.File.WriteAllBytes(tempZip, data);
+                    byte[] data = await dlClient.GetByteArrayAsync(pkgUrl);
+                    System.IO.File.WriteAllBytes(tempPkg, data);
                 }
             }
             catch (Exception ex)
@@ -9868,10 +9878,17 @@ MenuItem miUpdate = CreateVsMenuItem("🔄", "Kiểm tra cập nhật", async (s
             string appDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
             string exePath = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
             string batPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ether_update.bat");
+            string extractCmd = isRarPkg
+                ? "if exist \"%ProgramFiles%\\WinRAR\\UnRAR.exe\" (\"%ProgramFiles%\\WinRAR\\UnRAR.exe\" x -o+ -y \"" + tempPkg + "\" \"" + appDir + "\\\") " +
+                  "else if exist \"%ProgramFiles%\\WinRAR\\WinRAR.exe\" (\"%ProgramFiles%\\WinRAR\\WinRAR.exe\" x -ibck -o+ -y \"" + tempPkg + "\" \"" + appDir + "\\\") " +
+                  "else if exist \"%ProgramFiles(x86)%\\WinRAR\\UnRAR.exe\" (\"%ProgramFiles(x86)%\\WinRAR\\UnRAR.exe\" x -o+ -y \"" + tempPkg + "\" \"" + appDir + "\\\") " +
+                  "else if exist \"%ProgramFiles%\\7-Zip\\7z.exe\" (\"%ProgramFiles%\\7-Zip\\7z.exe\" x -y -o\"" + appDir + "\" \"" + tempPkg + "\") " +
+                  "else (tar -xf \"" + tempPkg + "\" -C \"" + appDir + "\")\r\n"
+                : "powershell -NoProfile -Command \"Expand-Archive -Path '" + tempPkg + "' -DestinationPath '" + appDir + "' -Force\"\r\n";
             string batContent = "@echo off\r\n" +
                 "timeout /t 2 /nobreak >nul\r\n" +
-                "powershell -NoProfile -Command \"Expand-Archive -Path '" + tempZip + "' -DestinationPath '" + appDir + "' -Force\"\r\n" +
-                "del \"" + tempZip + "\"\r\n" +
+                extractCmd +
+                "del \"" + tempPkg + "\"\r\n" +
                 "start \"\" \"" + exePath + "\"\r\n" +
                 "del \"%~f0\"\r\n";
             System.IO.File.WriteAllText(batPath, batContent, System.Text.Encoding.Default);
