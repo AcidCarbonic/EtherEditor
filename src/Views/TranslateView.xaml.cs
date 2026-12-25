@@ -7748,58 +7748,23 @@ private async void BtnTierAutoLookupAll_Click(object sender, RoutedEventArgs e)
 private string _textBeforeTierAutoApplyAll = null;
 private bool _isBatchApplyingAssistant = false;
 
-private void BtnExportAssistantData_Click(object sender, RoutedEventArgs e)
+private DispatcherTimer _assistantDraftAutoSaveTimer = null;
+
+private void ScheduleAssistantDraftsAutoSave()
 {
-    try
+    if (_isAutoLookupRunning || _isBatchApplyingAssistant || _isPreloadingAutoCards) return;
+    if (_activeTab == null) return;
+    if (_assistantDraftAutoSaveTimer == null)
     {
-        var sb = new StringBuilder();
-        string titleEn = TxtTitleEn != null ? (TxtTitleEn.Text ?? "").Trim() : "";
-        string titleVi = TxtTitleVi != null ? (TxtTitleVi.Text ?? "").Trim() : "";
-        sb.AppendLine("=== DỮ LIỆU BIÊN TẬP NHANH ===");
-        if (!string.IsNullOrEmpty(titleEn)) sb.AppendLine("TitleEn: " + titleEn);
-        if (!string.IsNullOrEmpty(titleVi)) sb.AppendLine("TitleVi: " + titleVi);
-
-        Action<string, System.Collections.IDictionary> appendDict = (header, dict) =>
+        _assistantDraftAutoSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
+        _assistantDraftAutoSaveTimer.Tick += (s, ev) =>
         {
-            if (dict == null || dict.Count == 0) return;
-            sb.AppendLine();
-            sb.AppendLine("--- " + header + " ---");
-            foreach (System.Collections.DictionaryEntry kv in dict)
-            {
-                sb.AppendLine(string.Format("{0} => {1}", kv.Key, kv.Value));
-            }
+            _assistantDraftAutoSaveTimer.Stop();
+            SaveTabSession();
         };
-
-        appendDict("WIKILINK", _assistantWikilinkMap);
-        appendDict("INFOBOX", _assistantInfoboxDrafts);
-        appendDict("TEMPLATE", _assistantTemplateDrafts);
-        appendDict("REF", _assistantRefDrafts);
-        appendDict("PROSE", _assistantProseDrafts);
-        appendDict("AUTO", _assistantAutoDrafts);
-        appendDict("INTERWIKI", _assistantInterwikiDrafts);
-
-        sb.AppendLine();
-        sb.AppendLine("--- VĂN BẢN HIỆN TẠI TRONG KHUNG SOẠN THẢO ---");
-        sb.AppendLine(TxtEditorContent != null ? (TxtEditorContent.Text ?? "") : "");
-
-        string baseName = GetDefaultSaveFileName();
-        if (baseName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
-            baseName = baseName.Substring(0, baseName.Length - 5);
-
-        SaveFileDialog dlg = new SaveFileDialog();
-        dlg.Filter = "Text Export (*.txt)|*.txt";
-        dlg.InitialDirectory = _projectService != null ? _projectService.GetSavesDirectory() : GetProjectRootDir();
-        dlg.FileName = baseName + "_bien_tap.txt";
-        if (dlg.ShowDialog() == true)
-        {
-            EtherEditorNative.Backend.ProjectService.WriteTextAtomic(dlg.FileName, sb.ToString());
-            ShowNotification("Đã xuất dữ liệu biên tập ra tệp: " + Path.GetFileName(dlg.FileName), "Xuất Dữ Liệu", NotificationType.Success, 3500);
-        }
     }
-    catch (Exception ex)
-    {
-        ShowNotification("Không thể xuất dữ liệu: " + ex.Message, "Lỗi Xuất Dữ Liệu", NotificationType.Error, 4000);
-    }
+    _assistantDraftAutoSaveTimer.Stop();
+    _assistantDraftAutoSaveTimer.Start();
 }
 
 private void BtnTierAutoRevertAll_Click(object sender, RoutedEventArgs e)

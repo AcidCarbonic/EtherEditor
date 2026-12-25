@@ -80,9 +80,16 @@ namespace EtherEditorNative.Views
 
                 // 2. Infobox: Đếm các tham số Infobox hợp lệ (bỏ qua other_languages, Enemy Attacks, file .png và số thuần túy)
                 int skipInfoboxTplDepth = 0;
+                bool inInfoTable = false;
                 for (int i = 0; i < lines.Length; i++)
                 {
                     string tr = lines[i].Trim();
+                    if (tr.StartsWith("{|")) { inInfoTable = true; continue; }
+                    if (inInfoTable)
+                    {
+                        if (tr.StartsWith("|}") || tr.Contains("|}")) inInfoTable = false;
+                        continue;
+                    }
                     if (skipInfoboxTplDepth == 0 && Regex.IsMatch(tr, @"^\{\{\s*(?:(?:Other\s+Languages|Change\s+History|Navigation|Navbox|Card\s+Table|Enemy\s+Attacks)\b|VO\s*/|[^|{}]*\bNavbox\b)", RegexOptions.IgnoreCase))
                     {
                         int openB = Regex.Matches(lines[i], @"\{\{").Count;
@@ -964,6 +971,7 @@ namespace EtherEditorNative.Views
 
         public void UpdateAutoProgressState()
         {
+            ScheduleAssistantDraftsAutoSave();
             if (_isPreloadingAutoCards || (!_hasRunAssistantAutoLookup && !_isAutoLookupRunning)) return;
 
             if (Dispatcher != null && !Dispatcher.CheckAccess())

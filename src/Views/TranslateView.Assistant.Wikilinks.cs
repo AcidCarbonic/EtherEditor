@@ -283,6 +283,7 @@ namespace EtherEditorNative.Views
                 Dispatcher.BeginInvoke(new Action(UpdateWikilinkProgressState));
                 return;
             }
+            ScheduleAssistantDraftsAutoSave();
 
             int total = 0;
             int matched = 0;
@@ -2209,7 +2210,8 @@ namespace EtherEditorNative.Views
 
         private static bool ShouldSkipInfoboxParam(string key, string val)
         {
-            if (string.IsNullOrWhiteSpace(val)) return true;
+            if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(val)) return true;
+            if (!Regex.IsMatch(key.Trim(), @"^[A-Za-z0-9_\-\s]+$")) return true;
             if (_infoboxOtherLangKeys.Contains(key)) return true;
             if (val.IndexOf(".png", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 key.IndexOf("png", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -2265,11 +2267,19 @@ namespace EtherEditorNative.Views
             var termsToLookup = new List<string>();
 
             int skipInfoboxTplDepth = 0;
+            bool inTable = false;
 
             for (int i = 0; i < lines.Length; i++)
             {
                 string rawLine = lines[i];
                 string tr = rawLine.Trim();
+
+                if (tr.StartsWith("{|")) { inTable = true; continue; }
+                if (inTable)
+                {
+                    if (tr.StartsWith("|}") || tr.Contains("|}")) inTable = false;
+                    continue;
+                }
 
                 if (skipInfoboxTplDepth == 0 && Regex.IsMatch(tr, @"^\{\{\s*(?:(?:Other\s+Languages|Change\s+History|Navigation|Navbox|Card\s+Table|Enemy\s+Attacks)\b|VO\s*/|[^|{}]*\bNavbox\b)", RegexOptions.IgnoreCase))
                 {

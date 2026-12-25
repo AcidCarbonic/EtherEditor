@@ -5551,17 +5551,11 @@
 
 
                             <Trigger Property="IsPressed" Value="True">
-
-
-
                                 <Setter TargetName="border" Property="Background" Value="#005999"/>
-
-
-
                             </Trigger>
-
-
-
+                            <Trigger Property="Tag" Value="mid">
+                                <Setter TargetName="border" Property="CornerRadius" Value="0"/>
+                            </Trigger>
                         </ControlTemplate.Triggers>
 
 
@@ -6456,15 +6450,10 @@
 
                             <Border x:Name="BorderTitleEnContainer" Style="{StaticResource VsInputContainerBorder}" Margin="0,0,0,6">
 
-
-
                                 <Grid>
-
-
 
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="32"/>
                                         <ColumnDefinition Width="35"/>
                                     </Grid.ColumnDefinitions>
 
@@ -6846,7 +6835,7 @@
 
 
 
-                                    <Button x:Name="BtnCheckViExists" Grid.Column="1" Click="BtnCheckViExists_Click" Style="{StaticResource VsInputIntegratedBtn}" ToolTip="Kiểm tra bài viết đã tồn tại trên Wiki VI chưa">
+                                    <Button x:Name="BtnCheckViExists" Grid.Column="1" Tag="mid" Click="BtnCheckViExists_Click" Style="{StaticResource VsInputIntegratedBtn}" ToolTip="Kiểm tra bài viết đã tồn tại trên Wiki VI chưa">
                                         <Canvas Width="15" Height="15" HorizontalAlignment="Center" VerticalAlignment="Center">
                                             <Ellipse Canvas.Left="2" Canvas.Top="2" Width="8.5" Height="8.5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"/>
                                             <Line X1="9.2" Y1="9.2" X2="13.2" Y2="13.2" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
@@ -11291,14 +11280,6 @@
                                                 <TextBlock Text="Chỉ hiện dòng chưa dịch" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </CheckBox>
-
-                                        <!-- 0. XUẤT DỮ LIỆU DỰ PHÒNG -->
-                                        <Button x:Name="BtnExportAssistantData" Click="BtnExportAssistantData_Click" Style="{StaticResource VsLightSecondaryBtn}" Background="{DynamicResource BtnRevertBgBrush}" BorderBrush="{DynamicResource BtnRevertBorderBrush}" Width="72" Height="28" Padding="8,0" Margin="0,0,6,0" ToolTip="Xuất toàn bộ dữ liệu đang điền trong Biên tập nhanh ra tệp .txt (dự phòng khi lỗi)">
-                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Path Data="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" Fill="{DynamicResource TextPrimaryBrush}" Width="11" Height="11" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                                <TextBlock Text="Xuất" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
 
                                         <!-- 1. TRA CỨU -->
                                         <Button x:Name="BtnTierAutoLookupAll" Click="BtnTierAutoLookupAll_Click" Style="{StaticResource VsLightSecondaryBtn}" Background="{DynamicResource BtnRevertBgBrush}" BorderBrush="{DynamicResource BtnRevertBorderBrush}" Width="102" Height="28" Padding="10,0" Margin="0,0,6,0" ToolTip="Tra cứu các dòng trong CSDL tự động">

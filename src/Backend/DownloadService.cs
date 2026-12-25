@@ -176,9 +176,9 @@ namespace EtherEditorNative.Backend
             var genshin = new GameRepoConfig
             {
                 GameId = "genshin",
-                RepoUrl = "https://gitlab.com/Dimbreath/AnimeGameData.git",
+                RepoUrl = "https://github.com/DimbreathBot/AnimeGameData.git",
                 Branch = "master",
-                ApiUrl = "https://gitlab.com/api/v4/projects/Dimbreath%2FAnimeGameData/repository/commits?ref_name=master&per_page=1"
+                ApiUrl = "https://api.github.com/repos/DimbreathBot/AnimeGameData/commits?per_page=1"
             };
             genshin.Files["base"] = new GameFileConfig
             {
@@ -202,9 +202,9 @@ namespace EtherEditorNative.Backend
             var hsr = new GameRepoConfig
             {
                 GameId = "hsr",
-                RepoUrl = "https://gitlab.com/Dimbreath/turnbasedgamedata.git",
+                RepoUrl = "https://github.com/DimbreathBot/TurnBasedGameData.git",
                 Branch = "main",
-                ApiUrl = "https://gitlab.com/api/v4/projects/Dimbreath%2Fturnbasedgamedata/repository/commits?ref_name=main&per_page=1"
+                ApiUrl = "https://api.github.com/repos/DimbreathBot/TurnBasedGameData/commits?per_page=1"
             };
             hsr.Files["base"] = new GameFileConfig
             {
@@ -268,6 +268,8 @@ namespace EtherEditorNative.Backend
                 return string.Format("{0}/-/raw/{1}/{2}", repoUrl, branch, filePath);
             else if (repoUrl.Contains("git.mero.moe"))
                 return string.Format("{0}/raw/branch/{1}/{2}", repoUrl, branch, filePath);
+            else if (repoUrl.Contains("github.com"))
+                return string.Format("{0}/{1}/{2}", repoUrl.Replace("https://github.com/", "https://raw.githubusercontent.com/"), branch, filePath);
             
             return string.Format("{0}/raw/{1}/{2}", repoUrl, branch, filePath);
         }

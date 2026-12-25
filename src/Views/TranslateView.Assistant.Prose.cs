@@ -2740,6 +2740,7 @@ namespace EtherEditorNative.Views
                 txtVi.TextChanged += (s, ev) =>
                 {
                     _assistantProseDrafts[lineNum] = txtVi.Text;
+                    ScheduleAssistantDraftsAutoSave();
                     updateChipStates();
                     if (!isAutoWrappingThisBox)
                     {
